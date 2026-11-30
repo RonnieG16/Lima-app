@@ -1,0 +1,363 @@
+PRACTICAL EXAM – 60 MARKS
+The practical paper says answer any TWO questions. Each question carries 20 marks.
+
+I recommend practising all three because they cover different skills.
+Question 1: Ansible playbook (20 marks)
+Task: Create an Ansible playbook that:
+1. Installs Apache and MariaDB.
+2. Ensures both services are started and enabled.
+3. Copies a custom HTML file to /var/www/html/index.html.
+4. Uses variables for package names.
+5. Bonus: Organizes the playbook using roles.
+Step 1: Create a project directory
+mkdir ansible-exam
+cd ansible-exam
+
+
+Step 2: Create an inventory file
+nano inventory.ini
+
+
+Enter:
+[web]
+localhost ansible_connection=local
+
+
+This allows Ansible to manage the local machine.
+Step 3: Create the HTML file
+nano index.html
+
+
+Enter:
+<html>
+<head>
+    <title>SSA Practical</title>
+</head>
+<body>
+    <h1>Welcome to SSA Practical Exam</h1>
+</body>
+</html>
+
+
+Step 4: Create the playbook
+nano web.yml
+
+
+Enter:
+---
+- name: Install and configure web services
+  hosts: web
+  become: true
+
+  vars:
+    packages:
+      - apache2
+      - mariadb-server
+
+  tasks:
+    - name: Install Apache and MariaDB
+      ansible.builtin.apt:
+        name: "{{ packages }}"
+        state: present
+        update_cache: true
+
+    - name: Start and enable Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+
+    - name: Start and enable MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+
+    - name: Copy custom HTML page
+      ansible.builtin.copy:
+        src: index.html
+        dest: /var/www/html/index.html
+        mode: '0644'
+
+
+Step 5: Run the playbook
+Check syntax:
+ansible-playbook -i inventory.ini web.yml --syntax-check
+
+
+Preview changes:
+ansible-playbook -i inventory.ini web.yml --check
+
+
+Execute:
+ansible-playbook -i inventory.ini web.yml
+
+
+Verify:
+systemctl status apache2
+systemctl status mariadb
+curl http://localhost
+
+
+Expected result
+- Apache installed and running.
+- MariaDB installed and running.
+- HTML page copied successfully.
+- Playbook completes without errors.
+Important: become: true gives Ansible permission to perform administrative operations.
+
+Bonus: Organizing using roles
+
+Create a role structure:
+mkdir -p roles/webserver/tasks
+mkdir -p roles/database/tasks
+
+
+The tasks for Apache go into:
+roles/webserver/tasks/main.yml
+
+
+The tasks for MariaDB go into:
+roles/database/tasks/main.yml
+
+
+Then your main playbook can call:
+---
+- name: Configure servers
+  hosts: web
+  become: true
+
+  roles:
+    - webserver
+    - database
+
+
+This makes the automation reusable and organized.
+
+Question 2: Bash scripting and system monitoring (20 marks)
+This is a very important question because it combines scripting, Linux administration and cron.
+
+Task: Write a Bash script that:
+1. Scans a directory for world-writable files (mode 777).
+2. Checks whether Apache is running; if not, restarts it and logs the action.
+3. Logs current CPU and RAM usage.
+4. Runs automatically every 10 minutes using cron.
+Step 1: Create the script
+nano system_monitor.sh
+
+
+Enter:
+#!/bin/bash
+
+# Directory to scan
+DIR="/var/www/html"
+
+# Log file
+LOG="/var/log/system_monitor.log"
+
+# Record date and time
+echo "===== System Report: $(date) =====" >> "$LOG"
+
+# Find world-writable files
+echo "Checking world-writable files..." >> "$LOG"
+
+find "$DIR" -type f -perm -0002 -printf '%p %m\n' >> "$LOG"
+
+# Check Apache service
+if systemctl is-active --quiet apache2
+then
+    echo "Apache is running." >> "$LOG"
+else
+    echo "Apache is not running. Restarting..." >> "$LOG"
+
+    systemctl restart apache2
+
+    echo "Apache restart attempted at $(date)." >> "$LOG"
+fi
+
+# Record CPU usage
+echo "CPU Usage:" >> "$LOG"
+top -bn1 | grep "Cpu(s)" >> "$LOG"
+
+# Record RAM usage
+echo "RAM Usage:" >> "$LOG"
+free -h >> "$LOG"
+
+echo "===== Report completed =====" >> "$LOG"
+
+
+Step 2: Make it executable
+sudo chmod +x system_monitor.sh
+
+
+Step 3: Run the script
+sudo ./system_monitor.sh
+
+
+Step 4: View the log
+sudo cat /var/log/system_monitor.log
+
+
+Example output:
+===== System Report =====
+
+Checking world-writable files...
+/var/www/html/test.txt 777
+
+Apache is running.
+
+CPU Usage:
+Cpu(s): 5.0%us, 2.0%sy
+
+RAM Usage:
+Mem: 7.7Gi 2.1Gi 4.8Gi
+
+===== Report completed =====
+
+
+The actual values will depend on your computer.
+Step 5: Schedule using cron
+Open the crontab:
+sudo crontab -e
+
+
+Add:
+*/10 * * * * /path/to/system_monitor.sh
+
+
+Replace /path/to/ with the actual absolute path to your script.
+
+For example:
+*/10 * * * * /home/student/system_monitor.sh
+
+
+Save and exit.
+
+Verify:
+sudo crontab -l
+
+
+Understand the cron expression:
+
+*/10 * * * *
+- */10 – Every 10 minutes.
+- First * – Every hour.
+- Second * – Every day of the month.
+- Third * – Every month.
+- Fourth * – Every day of the week.
+Exam tip
+ Remember that find -perm -0002 checks for the world-write permission bit. It finds files that others can write to, including files with permissions other than exactly 777. If the question asks for exactly 777, use -perm 0777.
+
+Question 3: Docker container deployment (20 marks)
+This question is relatively straightforward if you understand Dockerfile instructions.
+
+Task: Create a simple HTML webpage, write a Dockerfile using nginx:alpine, copy the HTML file into the container, expose port 80, build the image and run the container.
+Step 1: Create a project directory
+mkdir docker-exam
+cd docker-exam
+
+
+Step 2: Create index.html
+nano index.html
+
+
+Enter:
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SSA Docker Exam</title>
+</head>
+<body>
+    <h1>Welcome to Docker!</h1>
+    <p>This is my SSA practical examination.</p>
+</body>
+</html>
+
+
+Step 3: Create a Dockerfile
+nano Dockerfile
+
+
+Enter:
+FROM nginx:alpine
+
+COPY index.html /usr/share/nginx/html/index.html
+
+EXPOSE 80
+
+
+Understand the instructions:
+Instruction	Purpose
+FROM	Specifies the base image
+COPY	Copies files into the image
+EXPOSE	Documents the port the container listens on
+
+Step 4: Build the Docker image
+docker build -t ssa-web:1.0 .
+
+
+Explanation:
+- docker build: Builds an image.
+- -t: Gives the image a name and tag.
+- ssa-web:1.0: Image name and version.
+- .: Uses the current directory as the build context.
+Step 5: Run the container
+docker run -d --name ssa-container -p 8080:80 ssa-web:1.0
+
+
+Explanation:
+- -d: Runs in the background.
+- --name: Gives the container a name.
+- -p 8080:80: Maps host port 8080 to container port 80.
+Step 6: Verify the container
+docker ps
+
+
+Test the webpage:
+curl http://localhost:8080
+
+
+Or open this address in your browser:
+http://localhost:8080
+
+
+You should see:
+SSA Docker Practical
+
+Expected page
+
+Welcome to Docker!
+This is my SSA practical examination.
+Illustration of the expected webpage, not a live container.
+
+Other useful commands:
+docker images
+docker logs ssa-container
+docker stop ssa-container
+docker rm ssa-container
+
+
+Remember: an image is the template; a container is an instance created from that image.
+PART C: Most important commands to memorize
+Here is your last-minute command sheet.
+Task	Command
+Create file	nano file.sh
+Execute script	./file.sh
+Give execution permission	chmod +x file.sh
+Check disk space	df -h
+Check RAM	free -h
+Check running processes	top
+Check service	systemctl status apache2
+Restart service	sudo systemctl restart apache2
+Edit cron	crontab -e
+List cron jobs	crontab -l
+Check exit status	echo $?
+Test Ansible connectivity	ansible all -m ping
+Run playbook	ansible-playbook site.yml
+Check playbook syntax	ansible-playbook site.yml --syntax-check
+Build Docker image	docker build -t myimage:1.0 .
+Run container	docker run -d -p 8080:80 myimage:1.0
+List containers	docker ps
+List images	docker images
+Check Git changes	git status
+Commit changes	git commit -m "message"
